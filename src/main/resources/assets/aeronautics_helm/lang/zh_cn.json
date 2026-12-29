@@ -8,14 +8,19 @@
   "gui.aeronautics_helm.throttle": "推进",
   "gui.aeronautics_helm.steering": "转向",
   "gui.aeronautics_helm.hint.keys": "W/S 前进/后退   A/D 左/右转向",
-  "gui.aeronautics_helm.hint.exit": "ESC 离开船舵",
+  "gui.aeronautics_helm.hint.assemble": "点击“组装船只”生成可驾驶的船",
+  "gui.aeronautics_helm.hint.after": "组装后：右键驾驶；Shift+右键打开此界面",
+  "gui.aeronautics_helm.hint.drive": "右键船舵：进入驾驶",
+  "gui.aeronautics_helm.hint.open": "Shift+右键：打开此界面",
+  "gui.aeronautics_helm.hint.exit": "驾驶时请关闭界面；Shift 或打开界面退出",
   "gui.aeronautics_helm.assemble": "组装船只",
-  "gui.aeronautics_helm.close": "离开船舵",
+  "gui.aeronautics_helm.close": "关闭",
   "message.aeronautics_helm.assembled": "船只已组装 - 再次右键船舵开始驾驶。",
   "message.aeronautics_helm.assembled_too_large": "结构过大（上限 %s 方块）。",
   "message.aeronautics_helm.no_blocks": "未找到相连的结构。",
   "message.aeronautics_helm.assembly_failed": "组装失败，请查看日志。",
   "message.aeronautics_helm.already_assembled": "这个船舵已经属于一艘已组装的船。",
   "message.aeronautics_helm.control_too_far": "你离船舵太远了。",
-  "message.aeronautics_helm.control_timeout": "船舵控制已超时。"
+  "message.aeronautics_helm.control_timeout": "船舵控制已超时。",
+  "message.aeronautics_helm.start_driving": "开始驾驶：W/S 前进/后退，A/D 转向；Shift 退出"
 }

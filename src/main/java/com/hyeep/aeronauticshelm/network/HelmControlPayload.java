@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Client-to-server steering command.  The helm console sends {@code active=true}
- * heartbeats every few ticks while it is open.
+ * Client-to-server steering command.  The screen-less driving controller sends
+ * {@code active=true} heartbeats while the player is driving this helm.
  */
 public record HelmControlPayload(BlockPos pos, float throttle, float turn, boolean active)
         implements CustomPacketPayload {

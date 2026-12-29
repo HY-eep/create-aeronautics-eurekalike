@@ -14,19 +14,29 @@ public final class ClientPayloadHandler {
 
     public static void handleScreenState(HelmScreenStatePayload payload) {
         Minecraft minecraft = Minecraft.getInstance();
-        Screen currentScreen = minecraft.screen;
+        HelmClientInput.onState(payload.pos(), payload.controlling());
 
-        if (payload.closeScreen()) {
-            if (currentScreen instanceof HelmScreen helmScreen && helmScreen.isFor(payload.pos())) {
-                helmScreen.closeFromServer();
-            }
+        Screen current = minecraft.screen;
+        if ((payload.controlling() || payload.closeScreen())
+                && current instanceof HelmScreen helmScreen
+                && helmScreen.isFor(payload.pos())) {
+            helmScreen.closeFromServer();
+            current = minecraft.screen;
+        }
+
+        if (payload.controlling()) {
+            // Driving is deliberately screen-less.
             return;
         }
 
-        if (currentScreen instanceof HelmScreen helmScreen && helmScreen.isFor(payload.pos())) {
+        if (payload.openScreen()) {
+            if (current instanceof HelmScreen helmScreen && helmScreen.isFor(payload.pos())) {
+                helmScreen.applyState(payload);
+            } else {
+                minecraft.setScreen(new HelmScreen(payload));
+            }
+        } else if (current instanceof HelmScreen helmScreen && helmScreen.isFor(payload.pos())) {
             helmScreen.applyState(payload);
-        } else if (payload.openScreen()) {
-            minecraft.setScreen(new HelmScreen(payload));
         }
     }
 }

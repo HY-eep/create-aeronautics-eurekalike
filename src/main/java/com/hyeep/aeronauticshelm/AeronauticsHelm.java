@@ -16,7 +16,7 @@ import org.slf4j.Logger;
  *
  * <p>A deliberately small addon: one block, one block entity and its network
  * payloads.  The block turns a connected structure into a Sable sub-level and
- * lets a player steer that sub-level while the helm screen is open.</p>
+ * lets a player steer that sub-level from a screen-less driving session.</p>
  */
 @Mod(AeronauticsHelm.MOD_ID)
 public final class AeronauticsHelm {

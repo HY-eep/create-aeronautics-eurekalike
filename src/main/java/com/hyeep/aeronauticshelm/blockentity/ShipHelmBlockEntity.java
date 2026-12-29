@@ -88,31 +88,116 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
 
     // -- UI / network entry points -----------------------------------------
 
-    public void openScreen(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
-        if (level != this.level || level.isClientSide) {
+    /**
+     * Handles a server-side block interaction.  Unassembled or sneaking use
+     * opens the console; otherwise the player enters the screen-less driving
+     * state.
+     */
+    public void handleUse(ServerPlayer player, boolean secondaryUse) {
+        if (!(this.level instanceof ServerLevel level) || level.isClientSide || player.serverLevel() != level) {
             return;
+        }
+        if (this.assembling) {
+            return;
+        }
+        if (!this.isAssembled(level) || secondaryUse) {
+            this.openScreen(player);
+            return;
+        }
+        this.startDriving(player);
+    }
+
+    /**
+     * Opens the management console.  The console itself is never a driving
+     * session.  If the player currently driving this helm opens it, their
+     * driving session ends first.
+     */
+    public void openScreen(ServerPlayer player) {
+        if (!(this.level instanceof ServerLevel level) || level.isClientSide || player.serverLevel() != level) {
+            return;
+        }
+
+        UUID playerId = player.getUUID();
+        boolean released = false;
+        if (playerId.equals(this.pilot)) {
+            this.clearPilot();
+            released = true;
+        } else if (!this.isAssembled(level) && this.pilot != null) {
+            this.clearPilot();
+            released = true;
+        }
+
+        if (released) {
+            this.broadcastState(level, this.getPhysicalCenter(level));
         }
         this.sendState(level, player, true, false);
     }
 
     /**
-     * Called after the client verified that its screen is open and wants to
-     * steer.  The first active packet claims a free helm; subsequent packets
-     * are heartbeats carrying the current throttle/turn values.
+     * Enters the screen-less driving state.  A driving session can only be
+     * started by a block right-click; the GUI never claims it.
      */
-    public void handleControl(ServerPlayer player, float requestedThrottle, float requestedTurn, boolean requestedActive) {
+    public void startDriving(ServerPlayer player) {
         if (!(this.level instanceof ServerLevel level) || level.isClientSide || player.serverLevel() != level) {
             return;
         }
-        if (!this.isAssembled(level)) {
+        if (this.assembling || !this.isAssembled(level)) {
             return;
         }
 
         UUID playerId = player.getUUID();
         Vec3 helmCenter = this.getPhysicalCenter(level);
         if (player.position().distanceToSqr(helmCenter) > MAX_CONTROL_DISTANCE * MAX_CONTROL_DISTANCE) {
-            if (playerId.equals(this.pilot)) {
+            player.displayClientMessage(Component.translatable("message.aeronautics_helm.control_too_far"), true);
+            return;
+        }
+
+        if (this.pilot != null) {
+            if (this.active && this.pilot.equals(playerId)) {
+                // Already at the helm; repeated right-clicks do not toggle.
+                return;
+            }
+            if (this.active) {
+                ServerPlayer other = level.getServer().getPlayerList().getPlayer(this.pilot);
+                if (other != null && !other.isRemoved() && other.level() == level) {
+                    player.displayClientMessage(
+                            Component.translatable("gui.aeronautics_helm.status.occupied"), true
+                    );
+                    return;
+                }
+            }
+            this.clearPilot();
+        }
+
+        this.pilot = playerId;
+        this.active = true;
+        this.throttle = 0.0F;
+        this.turnInput = 0.0F;
+        this.lastInputGameTime = level.getGameTime();
+        this.broadcastState(level, helmCenter);
+        player.displayClientMessage(Component.translatable("message.aeronautics_helm.start_driving"), true);
+    }
+
+    /**
+     * Receives client-side W/S/A/D heartbeats for an already-started driving
+     * session.  A heartbeat may never claim a free helm.
+     */
+    public void handleControl(ServerPlayer player, float requestedThrottle, float requestedTurn, boolean requestedActive) {
+        if (!(this.level instanceof ServerLevel level) || level.isClientSide || player.serverLevel() != level) {
+            return;
+        }
+
+        UUID playerId = player.getUUID();
+        if (!this.isAssembled(level)) {
+            if (this.pilot != null && playerId.equals(this.pilot)) {
+                this.releasePilotAndNotify(level, player, null);
+            }
+            return;
+        }
+
+        Vec3 helmCenter = this.getPhysicalCenter(level);
+        if (player.position().distanceToSqr(helmCenter) > MAX_CONTROL_DISTANCE * MAX_CONTROL_DISTANCE) {
+            if (this.pilot != null && playerId.equals(this.pilot)) {
                 this.releasePilotAndNotify(level, player, "message.aeronautics_helm.control_too_far");
             } else {
                 this.sendState(level, player, false, true);
@@ -127,29 +212,13 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
             return;
         }
 
-        float throttle = sanitizeInput(requestedThrottle);
-        float turn = sanitizeInput(requestedTurn);
-
-        if (this.pilot != null && !this.active) {
-            this.clearPilot();
+        if (!this.active || !playerId.equals(this.pilot)) {
+            return;
         }
 
-        if (this.pilot == null) {
-            this.pilot = playerId;
-            this.active = true;
-            this.throttle = throttle;
-            this.turnInput = turn;
-            this.lastInputGameTime = level.getGameTime();
-            this.broadcastState(level, helmCenter);
-        } else if (this.pilot.equals(playerId)) {
-            this.active = true;
-            this.throttle = throttle;
-            this.turnInput = turn;
-            this.lastInputGameTime = level.getGameTime();
-        } else {
-            // Another player is already at this helm.
-            this.sendState(level, player, false, false);
-        }
+        this.throttle = sanitizeInput(requestedThrottle);
+        this.turnInput = sanitizeInput(requestedTurn);
+        this.lastInputGameTime = level.getGameTime();
     }
 
     public void handleAction(ServerPlayer player, int action) {
@@ -377,6 +446,14 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
 
     private boolean isAssembled(ServerLevel level) {
         return Sable.HELPER.getContaining(level, this.worldPosition) != null;
+    }
+
+    /**
+     * @return whether a player is currently in the screen-less driving state
+     *         on this helm.  Useful for integrations and diagnostics.
+     */
+    public boolean isBeingDriven() {
+        return this.active && this.pilot != null;
     }
 
     private Vec3 getPhysicalCenter(ServerLevel level) {

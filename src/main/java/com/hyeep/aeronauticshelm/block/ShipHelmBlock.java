@@ -31,9 +31,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The single functional item of this addon.
  *
  * <p>The block state's {@code facing} is the direction a helmsman looks at
- * while steering.  Right-clicking opens the helm console; sneak-right-clicking
- * is deliberately passed through so tools from other mods (for example a
- * wrench) can still handle the block.</p>
+ * while steering.  Before assembly, right-clicking opens the helm console.
+ * After assembly, right-clicking enters the screen-less driving state and
+ * only shift-right-clicking opens the console.</p>
  */
 public class ShipHelmBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<ShipHelmBlock> CODEC = BlockBehaviour.simpleCodec(ShipHelmBlock::new);
@@ -73,18 +73,13 @@ public class ShipHelmBlock extends HorizontalDirectionalBlock implements EntityB
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hitResult) {
-        if (player.isShiftKeyDown()) {
-            return InteractionResult.PASS;
-        }
-
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.SUCCESS;
         }
-
         if (!level.isClientSide) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof ShipHelmBlockEntity helm) {
-                helm.openScreen(serverPlayer);
+                helm.handleUse(serverPlayer, player.isShiftKeyDown());
             }
         }
         return InteractionResult.CONSUME;
@@ -93,18 +88,13 @@ public class ShipHelmBlock extends HorizontalDirectionalBlock implements EntityB
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
-        if (player.isShiftKeyDown()) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
-
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return ItemInteractionResult.SUCCESS;
         }
-
         if (!level.isClientSide) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof ShipHelmBlockEntity helm) {
-                helm.openScreen(serverPlayer);
+                helm.handleUse(serverPlayer, player.isShiftKeyDown());
             }
         }
         return ItemInteractionResult.CONSUME;
