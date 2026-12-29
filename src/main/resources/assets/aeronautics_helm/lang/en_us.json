@@ -1,0 +1,21 @@
+{
+  "block.aeronautics_helm.oak_ship_helm": "Oak Ship Helm",
+  "gui.aeronautics_helm.title": "Oak Ship Helm",
+  "gui.aeronautics_helm.status.unassembled": "Not assembled",
+  "gui.aeronautics_helm.status.occupied": "Another player is steering",
+  "gui.aeronautics_helm.status.controlling": "Steering",
+  "gui.aeronautics_helm.status.ready": "Ready",
+  "gui.aeronautics_helm.throttle": "Throttle",
+  "gui.aeronautics_helm.steering": "Steering",
+  "gui.aeronautics_helm.hint.keys": "W/S throttle   A/D turn",
+  "gui.aeronautics_helm.hint.exit": "ESC leaves the helm",
+  "gui.aeronautics_helm.assemble": "Assemble Ship",
+  "gui.aeronautics_helm.close": "Leave Helm",
+  "message.aeronautics_helm.assembled": "Ship assembled - right-click the helm again to steer.",
+  "message.aeronautics_helm.assembled_too_large": "Structure is too large (limit: %s blocks).",
+  "message.aeronautics_helm.no_blocks": "No connected structure was found.",
+  "message.aeronautics_helm.assembly_failed": "Assembly failed. Check the log for details.",
+  "message.aeronautics_helm.already_assembled": "This helm is already part of an assembled ship.",
+  "message.aeronautics_helm.control_too_far": "You moved too far from the helm.",
+  "message.aeronautics_helm.control_timeout": "Helm control timed out."
+}

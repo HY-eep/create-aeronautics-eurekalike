@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "aeronautics_helm:block/oak_ship_helm"
+    },
+    "facing=east": {
+      "model": "aeronautics_helm:block/oak_ship_helm",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "aeronautics_helm:block/oak_ship_helm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "aeronautics_helm:block/oak_ship_helm",
+      "y": 270
+    }
+  }
+}

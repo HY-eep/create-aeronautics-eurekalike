@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aeronautics_helm:oak_ship_helm"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "aeronautics_helm:blocks/oak_ship_helm"
+}

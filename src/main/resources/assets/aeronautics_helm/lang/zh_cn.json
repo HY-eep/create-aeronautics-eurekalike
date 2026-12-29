@@ -1,0 +1,21 @@
+{
+  "block.aeronautics_helm.oak_ship_helm": "橡木船舵",
+  "gui.aeronautics_helm.title": "橡木船舵",
+  "gui.aeronautics_helm.status.unassembled": "尚未组装",
+  "gui.aeronautics_helm.status.occupied": "其他玩家正在驾驶",
+  "gui.aeronautics_helm.status.controlling": "驾驶中",
+  "gui.aeronautics_helm.status.ready": "就绪",
+  "gui.aeronautics_helm.throttle": "推进",
+  "gui.aeronautics_helm.steering": "转向",
+  "gui.aeronautics_helm.hint.keys": "W/S 前进/后退   A/D 左/右转向",
+  "gui.aeronautics_helm.hint.exit": "ESC 离开船舵",
+  "gui.aeronautics_helm.assemble": "组装船只",
+  "gui.aeronautics_helm.close": "离开船舵",
+  "message.aeronautics_helm.assembled": "船只已组装 - 再次右键船舵开始驾驶。",
+  "message.aeronautics_helm.assembled_too_large": "结构过大（上限 %s 方块）。",
+  "message.aeronautics_helm.no_blocks": "未找到相连的结构。",
+  "message.aeronautics_helm.assembly_failed": "组装失败，请查看日志。",
+  "message.aeronautics_helm.already_assembled": "这个船舵已经属于一艘已组装的船。",
+  "message.aeronautics_helm.control_too_far": "你离船舵太远了。",
+  "message.aeronautics_helm.control_timeout": "船舵控制已超时。"
+}
