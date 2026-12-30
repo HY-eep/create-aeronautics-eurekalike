@@ -4,10 +4,10 @@ license = "MIT"
 
 [[mods]]
 modId = "aeronautics_helm"
-version = "1.1.1"
+version = "1.1.1-fix1"
 displayName = "航空学：船舵"
 authors = "HY-eep"
-description = '''A single-item addon for Create Aeronautics. The Oak Ship Helm assembles a connected structure into a Sable physics ship and lets its operator steer it with W/S throttle and A/D steering. Requires Sable and Create Aeronautics; Create itself is optional but adds the item to its main creative tab.'''
+description = '''A single-item addon for Create Aeronautics. The Oak Ship Helm assembles a connected structure into a Sable physics ship, passively stabilizes its roll/pitch, and lets its operator steer it with W/S throttle and A/D steering. Requires Sable and Create Aeronautics; Create itself is optional but adds the item to its main creative tab.'''
 
 [[dependencies.aeronautics_helm]]
 modId = "neoforge"

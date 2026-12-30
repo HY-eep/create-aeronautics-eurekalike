@@ -324,23 +324,24 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
 
     @Override
     public void sable$physicsTick(ServerSubLevel subLevel, RigidBodyHandle handle, double timeStep) {
-        if (!this.active || this.pilot == null) {
+        if (timeStep <= 0.0D) {
             return;
         }
 
-        ServerLevel level = subLevel.getLevel();
-        long gameTime = level.getGameTime();
-        if (gameTime - this.lastValidationGameTime >= 10L) {
-            this.lastValidationGameTime = gameTime;
-            if (!this.validatePilot(level, subLevel, gameTime)) {
-                return;
+        // Validate and release an active driving session, but do not return when
+        // the helm is idle: levelling is a passive property of every assembled
+        // helm.  The release path has already cleared active/pilot by the time
+        // applyForces is called below.
+        if (this.active && this.pilot != null) {
+            ServerLevel level = subLevel.getLevel();
+            long gameTime = level.getGameTime();
+            if (gameTime - this.lastValidationGameTime >= 10L) {
+                this.lastValidationGameTime = gameTime;
+                this.validatePilot(level, subLevel, gameTime);
             }
         }
 
-        if (!this.active || this.pilot == null || timeStep <= 0.0D) {
-            return;
-        }
-        this.applyControl(subLevel, handle, timeStep);
+        this.applyForces(subLevel, handle, timeStep, this.active && this.pilot != null);
     }
 
     private boolean validatePilot(ServerLevel level, ServerSubLevel subLevel, long gameTime) {
@@ -369,7 +370,7 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
         return true;
     }
 
-    private void applyControl(ServerSubLevel subLevel, RigidBodyHandle handle, double timeStep) {
+    private void applyForces(ServerSubLevel subLevel, RigidBodyHandle handle, double timeStep, boolean driving) {
         MassData massData = subLevel.getMassTracker();
         if (massData == null) {
             return;
@@ -380,61 +381,68 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
         }
 
         Pose3dc pose = subLevel.logicalPose();
-        Direction facing = this.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
-
-        // Ship forward in local coordinates, then rotated into the world.
-        // The helm's facing is the ship's forward direction.
-        Vector3d worldForward = pose.orientation().transform(
-                new Vector3d(facing.getStepX(), 0.0D, facing.getStepZ()),
-                new Vector3d()
-        );
-        worldForward.y = 0.0D;
-        if (worldForward.lengthSquared() < 1.0E-8D) {
-            worldForward.set(facing.getStepX(), 0.0D, facing.getStepZ());
-        }
-        worldForward.normalize();
-
-        double targetSpeed = this.throttle >= 0.0F
-                ? this.throttle * MAX_FORWARD_SPEED
-                : this.throttle * MAX_REVERSE_SPEED;
-
         Vector3d currentVelocity = handle.getLinearVelocity(new Vector3d());
-        Vector3d targetHorizontalVelocity = new Vector3d(
-                worldForward.x * targetSpeed, 0.0D, worldForward.z * targetSpeed
-        );
-        Vector3d currentHorizontalVelocity = new Vector3d(
-                currentVelocity.x, 0.0D, currentVelocity.z
-        );
-        Vector3d acceleration = targetHorizontalVelocity
-                .sub(currentHorizontalVelocity, new Vector3d())
-                .mul(HORIZONTAL_ACCEL_GAIN, new Vector3d());
+        Vector3d angularVelocity = handle.getAngularVelocity(new Vector3d());
+        Vector3d localImpulse = new Vector3d();
+        Vector3d localAngularAcceleration = new Vector3d();
 
-        double accelerationLength = acceleration.length();
-        if (accelerationLength > MAX_HORIZONTAL_ACCEL) {
-            acceleration.mul(MAX_HORIZONTAL_ACCEL / accelerationLength);
+        if (driving) {
+            Direction facing = this.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
+
+            // Ship forward in local coordinates, then rotated into the world.
+            // The helm's facing is the ship's forward direction.
+            Vector3d worldForward = pose.orientation().transform(
+                    new Vector3d(facing.getStepX(), 0.0D, facing.getStepZ()),
+                    new Vector3d()
+            );
+            worldForward.y = 0.0D;
+            if (worldForward.lengthSquared() < 1.0E-8D) {
+                worldForward.set(facing.getStepX(), 0.0D, facing.getStepZ());
+            }
+            worldForward.normalize();
+
+            double targetSpeed = this.throttle >= 0.0F
+                    ? this.throttle * MAX_FORWARD_SPEED
+                    : this.throttle * MAX_REVERSE_SPEED;
+
+            Vector3d targetHorizontalVelocity = new Vector3d(
+                    worldForward.x * targetSpeed, 0.0D, worldForward.z * targetSpeed
+            );
+            Vector3d currentHorizontalVelocity = new Vector3d(
+                    currentVelocity.x, 0.0D, currentVelocity.z
+            );
+            Vector3d acceleration = targetHorizontalVelocity
+                    .sub(currentHorizontalVelocity, new Vector3d())
+                    .mul(HORIZONTAL_ACCEL_GAIN, new Vector3d());
+
+            double accelerationLength = acceleration.length();
+            if (accelerationLength > MAX_HORIZONTAL_ACCEL) {
+                acceleration.mul(MAX_HORIZONTAL_ACCEL / accelerationLength);
+            }
+
+            Vector3d worldImpulse = acceleration.mul(mass * timeStep, new Vector3d());
+            localImpulse.set(pose.orientation().transformInverse(worldImpulse, new Vector3d()));
+
+            double currentYawRate = angularVelocity.y;
+            double turnRadius = this.computeTurnRadius(subLevel);
+            double maxYawRate = Mth.clamp(TURN_SPEED / turnRadius, 0.08D, 1.5D);
+            double maxYawAcceleration = TURN_ACCEL / turnRadius;
+            double targetYawRate = this.turnInput * maxYawRate;
+            double yawAcceleration = Mth.clamp(
+                    (targetYawRate - currentYawRate) * TURN_GAIN,
+                    -maxYawAcceleration,
+                    maxYawAcceleration
+            );
+
+            // Yaw is a rotation about global +Y.  Express that axis in local
+            // coordinates, then use the local inertia tensor.
+            Vector3d localUp = pose.orientation().transformInverse(new Vector3d(0.0D, 1.0D, 0.0D), new Vector3d());
+            localAngularAcceleration.set(localUp).mul(yawAcceleration);
         }
 
-        Vector3d worldImpulse = acceleration.mul(mass * timeStep, new Vector3d());
-        Vector3d localImpulse = pose.orientation().transformInverse(worldImpulse, new Vector3d());
-
-        Vector3d angularVelocity = handle.getAngularVelocity(new Vector3d());
-        double currentYawRate = angularVelocity.y;
-        double turnRadius = this.computeTurnRadius(subLevel);
-        double maxYawRate = Mth.clamp(TURN_SPEED / turnRadius, 0.08D, 1.5D);
-        double maxYawAcceleration = TURN_ACCEL / turnRadius;
-        double targetYawRate = this.turnInput * maxYawRate;
-        double yawAcceleration = Mth.clamp(
-                (targetYawRate - currentYawRate) * TURN_GAIN,
-                -maxYawAcceleration,
-                maxYawAcceleration
-        );
-
-        // Yaw is a rotation about global +Y.  Express that axis in local
-        // coordinates, then use the local inertia tensor.  The stabiliser is
-        // accumulated in the same angular-acceleration vector so the yaw
-        // controller and levelling torque are applied atomically.
-        Vector3d localUp = pose.orientation().transformInverse(new Vector3d(0.0D, 1.0D, 0.0D), new Vector3d());
-        Vector3d localAngularAcceleration = new Vector3d(localUp).mul(yawAcceleration);
+        // The levelling stabiliser is always active for an assembled helm.
+        // While driving it is accumulated with the yaw control into the same
+        // angular-acceleration vector so both torques are applied atomically.
         Vector3d worldStabilizationAcceleration = this.computeStabilizationAngularAcceleration(
                 pose, angularVelocity, currentVelocity, mass
         );

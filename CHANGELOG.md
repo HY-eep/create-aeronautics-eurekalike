@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1-fix1
+
+- Made roll/pitch stabilisation permanently active for every assembled helm, including when no driver is present (`isBeingDriven=false`).
+- Redesigned the helm model and added six custom Create-style textures: brass rim/hub, andesite casing over dark oak, dark wood spokes, rivets, a gear-inlaid base, a brass collar and mounting bolts.
+- Fixed idle rolling/listing; drive-only state remains unchanged.
+- Network payload version remains 2.
+
 ## 1.1.1
 
 - Added an Eureka-style uprighting torque for the driving state.
