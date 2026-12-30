@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Added an Eureka-style uprighting torque for the driving state.
+- Corrects roll/pitch tilt toward world-up and damps roll/pitch angular velocity while leaving yaw control untouched.
+- Fixes severe rolling/listing when turning; propulsion, steering, assembly and interaction behavior are unchanged.
+- Network payload version remains 2.
+
 ## 1.1.0
 
 - Changed helm interaction: unassembled right-click opens the management GUI; assembled right-click enters screen-less driving; assembled Shift+Right-click opens the management GUI.

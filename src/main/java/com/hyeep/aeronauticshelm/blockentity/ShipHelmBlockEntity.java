@@ -41,8 +41,8 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>the server-side source of the currently selected throttle/turn input;</li>
- *   <li>a Sable {@link BlockEntitySubLevelActor} that queues a propulsion force
- *       and yaw torque once per physics sub-step.</li>
+ *   <li>a Sable {@link BlockEntitySubLevelActor} that queues a propulsion force,
+ *       yaw torque and uprighting torque once per physics sub-step.</li>
  * </ul>
  *
  * <p>All force/torque vectors handed to Sable are in sub-level local
@@ -72,6 +72,15 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
     private static final double TURN_GAIN = 8.0D;
     private static final double MIN_TURN_RADIUS = 1.0D;
     private static final double MAX_TURN_RADIUS = 16.0D;
+
+    // -- Levelling / roll stabilisation --------------------------------------
+    // Tuning follows Eureka's ship stabiliser: correct the ship's up vector
+    // toward world-up and damp roll/pitch rates while leaving yaw control to
+    // the helm.  This prevents a turn from heeling the vessel over.
+    private static final double STABILIZATION_GAIN = 15.0D;
+    private static final double STABILIZATION_SPEED_MASS_FACTOR = 70.0D;
+    private static final double STABILIZATION_SPEED_FACTOR = 0.1D;
+    private static final double STABILIZATION_DEADZONE = 0.01D;
 
     @Nullable
     private UUID pilot;
@@ -421,9 +430,17 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
         );
 
         // Yaw is a rotation about global +Y.  Express that axis in local
-        // coordinates, then use the local inertia tensor.
+        // coordinates, then use the local inertia tensor.  The stabiliser is
+        // accumulated in the same angular-acceleration vector so the yaw
+        // controller and levelling torque are applied atomically.
         Vector3d localUp = pose.orientation().transformInverse(new Vector3d(0.0D, 1.0D, 0.0D), new Vector3d());
         Vector3d localAngularAcceleration = new Vector3d(localUp).mul(yawAcceleration);
+        Vector3d worldStabilizationAcceleration = this.computeStabilizationAngularAcceleration(
+                pose, angularVelocity, currentVelocity, mass
+        );
+        localAngularAcceleration.add(
+                pose.orientation().transformInverse(worldStabilizationAcceleration, new Vector3d())
+        );
         Vector3d localTorque = massData.getInertiaTensor()
                 .transform(localAngularAcceleration, new Vector3d())
                 .mul(timeStep);
@@ -440,6 +457,44 @@ public class ShipHelmBlockEntity extends BlockEntity implements BlockEntitySubLe
         double halfZ = (bounds.maxZ() - bounds.minZ()) * 0.5D;
         double radius = Math.sqrt(halfX * halfX + halfZ * halfZ);
         return Mth.clamp(radius, MIN_TURN_RADIUS, MAX_TURN_RADIUS);
+    }
+
+    /**
+     * Angular acceleration (world space) that levels the vessel and damps
+     * roll/pitch rotation.  Yaw is deliberately left free so the helm can
+     * steer; the yaw controller above remains the only source of intentional
+     * rotation about world-up.
+     */
+    private Vector3d computeStabilizationAngularAcceleration(
+            Pose3dc pose,
+            Vector3d angularVelocity,
+            Vector3d linearVelocity,
+            double mass
+    ) {
+        Vector3d worldUp = new Vector3d(0.0D, 1.0D, 0.0D);
+        Vector3d shipUp = pose.orientation().transform(new Vector3d(0.0D, 1.0D, 0.0D), new Vector3d());
+        double tilt = Math.acos(Mth.clamp(shipUp.dot(worldUp), -1.0D, 1.0D));
+
+        Vector3d idealAngularAcceleration = new Vector3d();
+        if (tilt > STABILIZATION_DEADZONE) {
+            Vector3d correctionAxis = shipUp.cross(worldUp, new Vector3d());
+            if (correctionAxis.lengthSquared() > 1.0E-8D) {
+                idealAngularAcceleration.set(correctionAxis.normalize()).mul(tilt);
+            }
+        }
+
+        // Damp roll and pitch rates by removing the x/z components of the
+        // world angular velocity.  The y component (yaw) is intentionally kept.
+        idealAngularAcceleration.x -= angularVelocity.x;
+        idealAngularAcceleration.z -= angularVelocity.z;
+
+        double speed = linearVelocity.length();
+        double instability = Math.max(
+                1.0D,
+                speed * speed * STABILIZATION_SPEED_MASS_FACTOR / mass
+                        + speed * STABILIZATION_SPEED_FACTOR
+        );
+        return idealAngularAcceleration.mul(STABILIZATION_GAIN / instability);
     }
 
     // -- State / helpers ----------------------------------------------------
